@@ -1,0 +1,149 @@
+  Based on the project structure, here's the standard pattern for creating a new feature:
+
+  ---
+  Typical Feature Structure Diagram
+
+  ┌─────────────────────────────────────────────────────────────┐
+  │                    LAYERED ARCHITECTURE                      │
+  ├─────────────────────────────────────────────────────────────┤
+  │                                                              │
+  │  Controllers (REST API)                                      │
+  │  ┌────────────────────────────────────┐                      │
+  │  │  XxxxController.java               │ ──────►  @RestController
+  │  │  - Endpoints (GET, POST, PUT...)   │        @RequestMapping
+  │  │  - Request/Response handling       │
+  │  └──────────────┬─────────────────────┘                     │
+  │                 │ Delegate to Service                         │
+  │                 v                                             │
+  │  Services (Business Logic)                                   │
+  │  ┌────────────────────────────────────┐                      │
+  │  │  XxxxService.java        (interface)│ ──────►  Service Interface
+  │  │  XxxxServiceImpl.java   (impl)     │        @Service
+  │  │  - Business logic                 │
+  │  │  - Validation                     │
+  │  └──────────────┬─────────────────────┘                     │
+  │                 │ Use Repository                              │
+  │                 v                                             │
+  │  Repository (Data Access)                                    │
+  │  ┌────────────────────────────────────┐                      │
+  │  │  XxxxRepository.java               │ ──────►  JpaRepository
+  │  │  Optional: XxxxRepositoryCustom    │
+  │  │  Optional: XxxxRepositoryCustomImpl│
+  │  └──────────────┬─────────────────────┘                     │
+  │                 │ Map to Entity                               │
+  │                 v                                             │
+  │  Domain (Data Model)                                          │
+  │  ┌────────────────────────────────────┐                      │
+  │  │  entity/AdmXxxxEntity.java         │ ──────►  @Entity
+  │  │  model/dto/XxxxDTO.java            │        @Table
+  │  │  model/request/XxxxRequest.java    │
+  │  │  model/response/XxxxResponse.java  │
+  │  │  domain/mapper/XxxxMapper.java     │
+  │  └────────────────────────────────────┘                     │
+  │                                                              │
+  │  ┌────────────────────────────────────┐                      │
+  │  │  resources/sql/script.sql          │ ──────►  DB Table/Migration
+  │  └────────────────────────────────────┘                     │
+  └─────────────────────────────────────────────────────────────┘
+
+  ---
+  Step-by-Step Example: Creating "Department" Feature
+  ┌──────┬──────────────────────────────────────────┬───────────────────────────────────────┐
+  │ Step │                   File                   │              Description              │
+  ├──────┼──────────────────────────────────────────┼───────────────────────────────────────┤
+  │ 1    │ resources/sql/script.sql                 │ Create database table ADM_DEPARTMENTS │
+  ├──────┼──────────────────────────────────────────┼───────────────────────────────────────┤
+  │ 2    │ domain/entity/AdmDepartmentEntity.java   │ JPA entity mapping to DB table        │
+  ├──────┼──────────────────────────────────────────┼───────────────────────────────────────┤
+  │ 3    │ repository/AdmDepartmentRepository.java  │ JPA repository for CRUD               │
+  ├──────┼──────────────────────────────────────────┼───────────────────────────────────────┤
+  │ 4    │ model/dto/DepartmentDTO.java             │ Data Transfer Object                  │
+  ├──────┼──────────────────────────────────────────┼───────────────────────────────────────┤
+  │ 5    │ model/request/DepartmentRequest.java     │ API request model                     │
+  ├──────┼──────────────────────────────────────────┼───────────────────────────────────────┤
+  │ 6    │ model/response/DepartmentResponse.java   │ API response model                    │
+  ├──────┼──────────────────────────────────────────┼───────────────────────────────────────┤
+  │ 7    │ domain/mapper/DepartmentMapper.java      │ Entity ↔ DTO mapping                  │
+  ├──────┼──────────────────────────────────────────┼───────────────────────────────────────┤
+  │ 8    │ services/DepartmentService.java          │ Service interface                     │
+  ├──────┼──────────────────────────────────────────┼───────────────────────────────────────┤
+  │ 9    │ services/impl/DepartmentServiceImpl.java │ Service implementation                │
+  ├──────┼──────────────────────────────────────────┼───────────────────────────────────────┤
+  │ 10   │ controllers/DepartmentController.java    │ REST controller                       │
+  └──────┴──────────────────────────────────────────┴───────────────────────────────────────┘
+  ---
+  File Templates
+
+  1. Controller (controllers/XxxxController.java)
+
+  @RestController
+  @RequestMapping("/v1/departments")
+  @Tag(name = "Department Management")
+  public class DepartmentController {
+      private final DepartmentService departmentService;
+
+      @GetMapping
+      public ResponseEntity<ResponseData<List<DepartmentDTO>>> getAll() { ... }
+
+      @PostMapping
+      public ResponseEntity<ResponseData<DepartmentDTO>> create(...) { ... }
+  }
+
+  2. Entity (domain/entity/AdmXxxxEntity.java)
+
+  @Entity
+  @Table(name = "ADM_DEPARTMENTS")
+  @Data
+  @EqualsAndHashCode(callSuper = true)
+  public class AdmDepartmentEntity extends BaseEntity {
+      @Id
+      @GeneratedValue(strategy = GenerationType.IDENTITY)
+      private Long id;
+      private String name;
+      // ...
+  }
+
+  3. Service (services/impl/XxxxServiceImpl.java)
+
+  @Service
+  public class DepartmentServiceImpl implements DepartmentService {
+      private final AdmDepartmentRepository repository;
+      private final DepartmentMapper mapper;
+
+      @Transactional
+      public DepartmentDTO create(DepartmentRequest request) {
+          // business logic
+      }
+  }
+
+  ---
+  When to Use Custom Repository
+
+  Use XxxxRepositoryCustom + Impl when you need:
+  - Complex native SQL queries
+  - Batch operations
+  - Performance optimizations
+  - Custom join queries
+
+  Example from project:
+  repository/
+  ├── AdmFeatureRepository.java           # Standard JPA
+  ├── AdmFeatureRepositoryCustom.java     # Custom interface
+  └── impl/
+      └── AdmFeatureRepositoryCustomImpl.java  # Implementation
+
+  ---
+  Key Points
+  ┌────────────────────────────────────────────┬────────────────────────────────────────────────┐
+  │                  Practice                  │                     Reason                     │
+  ├────────────────────────────────────────────┼────────────────────────────────────────────────┤
+  │ Always extend BaseEntity                   │ Inherit audit fields (createdBy, createdAt...) │
+  ├────────────────────────────────────────────┼────────────────────────────────────────────────┤
+  │ Use @Transactional in Service              │ For data consistency                           │
+  ├────────────────────────────────────────────┼────────────────────────────────────────────────┤
+  │ Dependency injection via constructor       │ Better than @Autowired field injection         │
+  ├────────────────────────────────────────────┼────────────────────────────────────────────────┤
+  │ Use Mapper for Entity↔DTO                  │ Keep layers separated                          │
+  ├────────────────────────────────────────────┼────────────────────────────────────────────────┤
+  │ Add Swagger annotations (@Tag, @Operation) │ Auto API documentation                         │
+  └────────────────────────────────────────────┴────────────────────────────────────────────────┘
